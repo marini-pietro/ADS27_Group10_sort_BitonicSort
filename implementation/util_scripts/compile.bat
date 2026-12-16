@@ -1,7 +1,6 @@
-REM Utility script to compile the bitonic_sort.cpp file using g++ with C++20 standard and address sanitizer enabled.
-
-REM echo off to suppress command output
 @echo off
+REM Utility script to compile the bitonic_sort.cpp file using g++ with C++20 standard and address sanitizer enabled.
+REM echo off to suppress command output
 REM setlocal to ensure that environment changes are local to this script
 setlocal
 
