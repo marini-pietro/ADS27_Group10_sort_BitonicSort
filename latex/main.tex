@@ -3,6 +3,7 @@
 \usepackage{graphicx}
 \usepackage{soul}
 \usepackage{hyperref}
+\usepackage{algorithm2e} % For pseudocode sections
 \usepackage{graphicx} % Necessary for images
 \graphicspath{{./images/}} % Set the base path so images are more easily accessible later
 \usepackage{biblatex} % To manage bibliographics information
@@ -153,33 +154,92 @@ and
 C = \bigl(\max(a_1,a_{n+1}),\, \max(a_2,a_{n+2}),\, \ldots,\, \max(a_n,a_{2n})\bigr).
 \]
 Then \(B\) and \(C\) are bitonic sequences, and every element of \(B\) is less than or equal to every element of \(C\).
-A bitonic sorting network for two numbers consists of a single comparator. By applying the iterative rule, bitonic sorting networks can be constructed for \(2^p\) numbers for any nonnegative integer \(p\). Consequently, without additional handling, bitonic sorting networks can sort only sequences whose lengths are powers of two.
-A \(2^p\)-number bitonic sorter requires \(p\) levels of \(2^{p-1}\) elements each for a total of \(p*2^{p-1}\).
-
+A bitonic sorting network for two numbers consists of a single comparator. By applying the iterative rule, bitonic sorting networks can be constructed for \(2^p\) numbers for any non-negative integer \(p\). Consequently, without additional handling, bitonic sorting networks can sort only sequences whose lengths are powers of two.
+A \(2^p\)-number bitonic sorter requires \(p\) levels of \(2^{p-1}\) elements each for a total of \(p*2^{p-1}\).\newline
 
 % Explanation not to put in the paper, just to understand better in the future:
 % Take for example A = (1, 2, 3, 8, 7, 4, 3, 2). Thus, B = (min(1, 7), min(2, 4), min(3, 3), min(8, 2)) and C = (max(1, 7), max(2, 4), max(3, 3), max(8, 2)).
 % Namely, B = (1, 2, 3, 2) and C = (7, 4, 3, 8).
 % Of course this is just a single example but a good enough example to visualize the statement above.
 
+\noindent
+While the original paper only features and speaks of networks on dedicated hardware a version in pseudocode can still be presented.\newline
+Keep in mind that such a version will only be useful to display the logic and the workings of the sorting approach, an actual implementation may differ; for example, the code of an implementation via compute shaders will differ significantly.
 
+\clearpage % Forces a skip to the next page so "Pseudocode" header does not appear under the pseudocode block.
+
+\subsection{Pseudocode}
+\phantomsection\label{subsec:pseudocode}
+\indexsubsection{001}{sec:history}{History}
+                 {002}{subsec:pseudocode}
+                 {Pseudocode}
+
+\textbf{Input:} $a$ is an array, $low$ is the starting index of the sub-sequence, $count$ is the number of items in the sub-array and $direction$ is a boolean value ($1$ for ascending and $0$ for descending).\newline
+\textbf{Output:} $a$ sorted in the direction specified by $direction$.
+
+\noindent
+\textbf{Note:} $k$ is half the size of the current sub-array, calculated as $k \gets \frac{count}{2}$. $low+k$ is the mid-point of the array for that function call.
+
+
+\begin{algorithm}[H]
+\SetKwFunction{BitonicMerge}{bitonicMerge}
+\SetKwFunction{BitonicSort}{bitonicSort}
+\SetKwProg{Fn}{Function}{ is}{end}
+\SetKwComment{Comment}{// }{}
+
+\BlankLine
+\BlankLine
+\Fn{\BitonicMerge{$a, low, count, direction$}}{
+    \If{$count > 1$}{
+        $k \gets count / 2$\;
+        \BlankLine
+        \Comment{Compare and swap elements across the halves}
+        \For{$i \gets low$ \KwTo $low + k - 1$}{
+            \If{$(direction = 1 \land a[i] > a[i+k]) \lor
+                 (direction = 0 \land a[i] < a[i+k])$}{
+                swap $a[i]$ and $a[i+k]$\;
+            }
+        }
+        \BlankLine
+        \Comment{Recursively merge both halves}
+        \BitonicMerge{$a, low, k, direction$}\;
+        \BitonicMerge{$a, low+k, k, direction$}\;
+    }
+}
+
+\BlankLine
+\BlankLine
+\Comment{Input size must be a power of 2}
+\Fn{\BitonicSort{$a, low, count, direction$}}{
+    \If{$count > 1$}{
+        $k \gets count / 2$\;
+        \BlankLine
+        \Comment{Sort the halves in opposite directions}
+        \BitonicSort{$a, low, k, 1$}\;
+        \BitonicSort{$a, low+k, k, 0$}\;
+        \BlankLine
+        \Comment{Merge the entire sequence in the specified direction}
+        \BitonicMerge{$a, low, count, direction$}\;
+    }
+}
+\end{algorithm}
 
  
 \subsection{Related context, terminology and developments}
 \phantomsection\label{subsec:related-context}
 \indexsubsection{001}{sec:history}{History}
-                 {002}{subsec:related-context}
+                 {003}{subsec:related-context}
                  {Related context, terminology and developments}
 
 \subsection{Necessity and details}
 \phantomsection\label{subsec:necessity}
 \indexsubsection{001}{sec:history}{History}
-                 {003}{subsec:necessity}{Necessity and details}
+                 {004}{subsec:necessity}{Necessity and details}
 
 \subsection{Historical reconstruction and implementation}
 \phantomsection\label{subsec:historical-reconstruction}
 \indexsubsection{001}{sec:history}{History}
-                 {004}{subsec:historical-reconstruction}
+                 {005}{subsec:historical-reconstruction}
                  {Historical reconstruction and implementation}
 
 \section{Validation and analysis}\phantomsection\label{sec:validation}
