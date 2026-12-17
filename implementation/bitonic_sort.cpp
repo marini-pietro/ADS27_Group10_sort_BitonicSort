@@ -17,6 +17,7 @@ class SortBuffer {
 // public interface for the SortBuffer class
 public:
     // Constructor to allocate a buffer of the specified size
+    // explicit specifier prevents implicit conversions, ensuring that the constructor is only called with a size argument.
     explicit SortBuffer(std::size_t size)
         : data_(new int[size]), size_(size) {}
 
@@ -29,7 +30,6 @@ public:
     // Without dedicated deep copy logic C++ would copy only the pointer, so both objects would try to delete the same memory when destroyed, leading to undefined behavior.
     SortBuffer(const SortBuffer&) = delete;
     SortBuffer& operator=(const SortBuffer&) = delete;
-
     // TODO: Understand if logic for deep copies is necessary or we can skip it
 
     // Getter method to get the beginning of the buffer
@@ -52,6 +52,8 @@ private:
     std::size_t size_; // Number of elements stored in the buffer
 };
 
+// Anonymous namespace to encapsulate helper functions, only sort(), SortBuffer and the constants are visible outside.
+// Not strictly necessary but useful to avoid polluting the global namespace with implementation details and reducing potential namespace collisions.
 namespace {
 
     void compAndSwap(int a[], std::size_t i, std::size_t j, int dir,
@@ -100,10 +102,16 @@ namespace {
 
     // Sort a sequence by recursively splitting it into two halves, sorting each half in opposite directions
     // to produce a bitonic sequence and then merging the two halves into a single sorted sequence.
+    //
+    // a: The array to be sorted.
+    // low: The starting index of the sequence to be sorted.
+    // cnt: The number of elements in the sequence to be sorted.
+    // dir: The direction of sorting (ASCENDING or DESCENDING).
+    // metrics: A reference to a SortMetrics object that tracks the number of comparisons and swaps
     void bitonicSort(int a[], std::size_t low, std::size_t cnt, int dir,
                      heritage::SortMetrics& metrics) {
         
-        // If the sequence has more than one element, find the mid point, 
+        // If the sequence has more than one element, divide cnt by 2 to find the midpoint, 
         // recursively sort the two halves in opposite directions, and then merge them
         // in the direction specified by dir. If the sequence has one or zero elements, it is already sorted.
         if (cnt > 1) {
@@ -124,10 +132,10 @@ namespace {
     // Bitonic Sort's recursive splitting and merging assumes that every
     // subsequence can be divided into two equal halves. Therefore, the number
     // of elements must be a power of two (except for trivially base cases).
-
+    //
     // noexcept specifier indicates that this function is not supposed to throw exceptions
     // if it does std::terminate is called immediately
-
+    //
     // Check if a given value is a power of two. Returns true if it is, false otherwise.
     // If a value is a power of two then its binary representation will have exactly one bit set to 1.
     // Therefore, if the value is a power of two, the logical AND of value and (value - 1) will be zero. 
@@ -179,7 +187,7 @@ void sort(SortBuffer& buffer, heritage::SortMetrics& metrics, int dir) {
     // intentionally not included in peak_aux_bytes.
 }
 
-} // End of namespace bitonic_sort
+} // End of the namespace bitonic_sort
 
 int main() {
 
