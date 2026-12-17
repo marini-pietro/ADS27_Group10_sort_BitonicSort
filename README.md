@@ -17,7 +17,7 @@ This section needs to be fleshed out further this is just a placeholder for now.
 | ----- | ----------- | --------------- |
 | Historical paper and sources | Pietro Marini | Javidan Tahmazli for checking and revising
 | Historical context, notes, and curiosities | Javidan Tahmazli |  |
-| Algorithm reconstruction and pseudocode | Javidan Tahmazli |  |
+| Algorithm reconstruction and pseudocode | Javidan Tahmazli and Pietro Marini |  |
 | Implementation | Pietro Marini |  |
 | Correctness and testing | Michele Riolfi |  |
 | Complexity and performance analysis | Michele Riolfi |  |
