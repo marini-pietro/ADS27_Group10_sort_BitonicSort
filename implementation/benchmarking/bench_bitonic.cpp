@@ -41,9 +41,9 @@ int main() {
             std::iota(src.begin(), src.end(), 0);
 
             // Shuffle, reverse, or fill the source buffer based on the specified kind of input.
-            if (!std::strcmp(kind, "random")) std::shuffle(src.begin(), src.end(), rng);
-            if (!std::strcmp(kind, "reversed")) std::reverse(src.begin(), src.end());
-            if (!std::strcmp(kind, "equal")) std::fill(src.begin(), src.end(), 7);
+            if (!std::strcmp(kind, "random")) std::shuffle(src.begin(), src.end(), rng); // Shuffle the elements in the source buffer randomly for the "random" case.
+            if (!std::strcmp(kind, "reversed")) std::reverse(src.begin(), src.end()); // Reverse the order of elements in the source buffer for the "reversed" case.
+            if (!std::strcmp(kind, "equal")) std::fill(src.begin(), src.end(), 7); // Fill the buffer with the same arbitrary value (7 in this case) for the "equal" case.
 
             // Small INPUT_SIZE: repeat until about 2^16 elements are sorted per sample.
             const std::size_t batch = std::max<std::size_t>(1, (std::size_t{1} << 16) / INPUT_SIZE);

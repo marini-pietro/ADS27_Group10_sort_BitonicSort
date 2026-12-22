@@ -1,0 +1,1 @@
+Utility scripts to solely compile bitonic_sort.cpp (also runs main() from that file).
