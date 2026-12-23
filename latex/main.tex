@@ -226,18 +226,71 @@ Keep in mind that such a version will only be useful to display the logic and th
 \end{algorithm}
 
  
-\subsection{Related context, terminology and developments}
+\subsection{Related context, terminology and developments} Batcher's 1968 paper \cite{original_paper} sits within the theory of \emph{sorting networks}: fixed, data-oblivious circuits composed of comparator-exchange modules. Unlike comparison-based sequential algorithms (such as Quicksort or Mergesort), the sequence of comparisons in a sorting network is determined solely by the input size $n$ and never depends on the values being sorted.\newline
+
+\noindent
+\textbf{Historical terminology and foundations:}
+Several key terms used in modern literature either originated in or were formalized around Batcher's work:
+\begin{itemize}
+    \item \textbf{Comparison element (comparator):} Batcher defines a two-input, two-output hardware module that routes $\min(A,B)$ to $L$ and $\max(A,B)$ to $H$~\cite{original_paper}. In modern texts this is depicted as a vertical wire connecting two horizontal channels.
+    \item \textbf{Bitonic sequence:} apparently introduced by Batcher to describe a sequence that monotonically increases and then decreases (or is a cyclic shift thereof). This kind of sequence had already been subject of study but, apparently, it did not possess a precise name nor made its introduction in the field of computer science. \cite{original_paper} \cite{complexity-theory-vlsi}
+    \item \textbf{Zero-one principle:} a sorting network correctly sorts all arbitrary sequences of length $n$ if and only if it correctly sorts all $2^n$ binary sequences of $0$s and $1$s. This principle is the standard tool for proving the correctness of bitonic sorters and is used in our test suite.
+\end{itemize}
+
+\noindent
+\textbf{Earlier approaches and later developments:}
+Prior to Batcher's publication in 1968 \cite{original_paper}, the best known sorting networks were based on insertion/bubble-sort topologies requiring $\Theta(n^2)$ comparators and $\Theta(n)$ depth. \newline
+Batcher's odd-even mergesort and bitonic sort were the first practical networks to break the polynomial barrier, achieving $O(\log^2 n)$ depth and $O(n \log^2 n)$ comparators \cite{original_paper}.
+
+\noindent
+Later theoretical work by Ajtai, Koml\'os, and Szemer\'edi \cite{wikipedia-aks-network} proved that $O(\log n)$ depth and $O(n \log n)$ comparators are asymptotically achievable (the AKS network). However, the AKS construction carries very high constant factors which are hidden by the usual big-O notation, leaving Batcher's bitonic and odd-even networks the fastest practical sorting networks for all realistic input sizes. Subsequent research also extended bitonic sort to arbitrary non-power-of-two lengths.
+
 \phantomsection\label{subsec:related-context}
 \indexsubsection{001}{sec:history}{History}
                  {003}{subsec:related-context}
                  {Related context, terminology and developments}
 
-\subsection{Necessity and details}
+\subsection{Necessity and details} 
+\textbf{Author, venue, and motivating problem:}
+Kenneth E.\ Batcher developed bitonic sort while working at the Goodyear Aerospace Corporation in Akron, Ohio, and presented it at the AFIPS Spring Joint Computer Conference in April 1968~\cite{original_paper}. Rather than trying to beat sequential sorting algorithms on a single CPU, Batcher was solving a hardware engineering problem: building high-speed \emph{multi-access switching networks} capable of routing data in parallel between multiple memory banks and multiple processors, as well as sorting messages in parallel switching systems~\cite{original_paper}. \newline
+
+\noindent
+\textbf{Computational limits of the period:}
+In the late 1960s, sequential processors were constrained by modest clock rates and single-channel memory bottlenecks. Achieving high throughput required dedicated parallel hardware, such as associative and SIMD-like parallel processors (a line of work that led to Goodyear's STARAN computer). Traditional branching algorithms could not be mapped cleanly onto fixed digital logic without expensive control circuitry.\newline
+
+\noindent
+\textbf{Notable design choices:}
+Batcher's paper introduces several design choices shaped directly by 1960s hardware constraints:
+\begin{itemize}
+    \item \textbf{Bit-serial, MSB-first transmission:} To minimize wire count and gate complexity, Batcher's comparator accepts numbers one bit at a time in big-endian order (most significant bit first), using a three-state finite state machine ($A=B$, $A<B$, $A>B$) with a reset line~\cite{original_paper}.
+    \item \textbf{Odd-even vs.\ bitonic trade-off:} Batcher presents both odd-even merging networks and bitonic sorters in the same paper. While odd-even merging uses fewer comparators, bitonic sorting networks offer superior \emph{modularity} and \emph{regularity}: every stage consists of identical parallel comparator layers, making them easier to wire in hardware and map onto parallel processors~\cite{original_paper}.
+    \item \textbf{Power-of-two structure:} The recursive halving of bitonic sequences naturally assumes $n = 2^p$. Handling arbitrary lengths requires either padding with sentinel values ($\pm\infty$) or asymmetric network pruning.
+\end{itemize}
 \phantomsection\label{subsec:necessity}
 \indexsubsection{001}{sec:history}{History}
                  {004}{subsec:necessity}{Necessity and details}
 
 \subsection{Historical reconstruction and implementation}
+Translating Batcher's 1968 hardware specification \cite{original_paper} into a modern C++20 program requires separating what comes directly from the primary source from the engineering decisions introduced for a sequential CPU and the course interface.\newline
+
+\textbf{Reconstruction and ambiguities:}
+Batcher's paper describes bitonic sorters through schematic wiring diagrams and an inductive proof on bitonic sequences~\cite{original_paper}, rather than imperative software pseudocode. Reconstructing it for software exposes four ambiguities that must be resolved explicitly:
+\begin{enumerate}
+    \item \textbf{Parallelism vs.\ serialization:} In hardware, all $n/2$ comparators in a stage fire simultaneously. In sequential C++, each stage is serialized into a loop over disjoint index pairs $(i, i+k)$.
+    \item \textbf{Recursion vs.\ iteration:} The paper's inductive construction maps naturally to recursive functions (as shown in the Pseudocode section), but can equally be expressed iteratively.
+    \item \textbf{Non-power-of-two inputs:} Batcher notes that a $2^p$-input network can sort smaller lists by fixing unused inputs to extreme values, but does not mandate a single software policy.
+    One possible approach is to pad the input to the nearest power of two by introducing special sentinel values representing missing elements. These values must be chosen so that they are placed at the appropriate end of the sorted sequence and can be discarded after sorting.
+    \item \textbf{Stability:} Because bitonic sort performs long-stride swaps across the array without tracking original indices, it is inherently \emph{unstable}, equal keys may change relative order.
+\end{enumerate}
+
+\textbf{C++20 implementation decisions:}
+To comply with the project's memory and interface requirements while faithfully preserving Batcher's comparator topology, we made the following implementation choices:
+\begin{itemize}
+    \item \textbf{Interface and memory layout:} The algorithm operates in-place on the provided \texttt{SortBuffer} class, which encapsulates a contiguous raw heap array (\texttt{int* data}, \texttt{size\_t size}) accessed via raw pointer iterators (\texttt{begin()}, \texttt{end()}). No standard containers (such as \texttt{std::vector}) are used in the core algorithm, and all heap memory is released by the destructor, verified to be leak-free under AddressSanitizer (\texttt{-fsanitize=address}).
+    \item \textbf{Auxiliary space:} Because every compare-exchange operates directly on elements inside \texttt{SortBuffer}, the implementation requires $O(1)$ auxiliary heap space (zero scratchpad allocations).
+    \item \textbf{Power-of-two enforcement:} Rather than silently padding the buffer with sentinel values (which would require dynamic reallocation and alter the comparator count), our implementation enforces Batcher's $n = 2^k$ precondition strictly and throws \texttt{std::invalid\_argument} on non-power-of-two inputs without mutating the buffer.
+    \item \textbf{Metrics instrumentation:} Every compare-exchange increments the counters in \texttt{SortMetrics}, allowing exact verification of the measured comparator count against Batcher's theoretical formula $C(n) = \frac{n}{4}k(k+1)$.
+\end{itemize}
 
 \phantomsection\label{subsec:historical-reconstruction}
 \indexsubsection{001}{sec:history}{History}
@@ -252,23 +305,23 @@ Keep in mind that such a version will only be useful to display the logic and th
 \indexsubsection{002}{sec:validation}{Validation and analysis}
                  {001}{subsec:theoretical-analysis}{Theoretical analysis}
 
-Batcher's bitonic sorting network is constructed recursively from a single primitive: the comparison-exchange element, which receives two inputs $(A, B)$ and outputs $\min(A, B)$ and $\max(A, B)$~\cite{batcher1968}[cite: 29]. A bitonic sequence of length $2n$ can be split by $n$ parallel comparison-exchange elements into two bitonic sequences of length $n$ such that every element in the lower half is less than or equal to every element in the upper half~\cite{batcher1968}[cite: 31]. By induction, a bitonic sorter for $n = 2^k$ elements requires $k$ levels of $n/2 = 2^{k-1}$ comparators each, for a total of $k \cdot 2^{k-1}$ elements~\cite{batcher1968}[cite: 31].
+Batcher's bitonic sorting network is constructed recursively from a single primitive: the comparison-exchange element, which receives two inputs $(A, B)$ and outputs $\min(A, B)$ and $\max(A, B)$ \cite{original_paper}[cite: 29]. A bitonic sequence of length $2n$ can be split by $n$ parallel comparison-exchange elements into two bitonic sequences of length $n$ such that every element in the lower half is less than or equal to every element in the upper half \cite{original_paper}[cite: 31]. By induction, a bitonic sorter for $n = 2^k$ elements requires $k$ levels of $n/2 = 2^{k-1}$ comparators each, for a total of $k \cdot 2^{k-1}$ elements \cite{original_paper}[cite: 31].
 
-To sort an arbitrary sequence of length $n = 2^k$ using the sorting-by-merging scheme, pairs of ordered lists are repeatedly merged into lists of size $2, 4, \dots, 2^k$~\cite{batcher1968}[cite: 32]. Summing the depth and comparator counts across all stages yields:
+To sort an arbitrary sequence of length $n = 2^k$ using the sorting-by-merging scheme, pairs of ordered lists are repeatedly merged into lists of size $2, 4, \dots, 2^k$ \cite{original_paper}[cite: 32]. Summing the depth and comparator counts across all stages yields:
 \begin{align}
     D(n) &= \sum_{j=1}^{k} j = \frac{1}{2}k(k+1) = \Theta(\log^2 n), \\
     C(n) &= D(n) \cdot \frac{n}{2} = \frac{n}{4}k(k+1) = (k^2 + k)2^{k-2} = \Theta(n \log^2 n),
 \end{align}
-where $k = \log_2 n$~\cite{batcher1968}[cite: 32]. For example, Batcher explicitly notes that a $1024$-item sorter ($k=10$) contains $55$ levels and $28{,}160$ comparison elements~\cite{batcher1968}[cite: 32].
+where $k = \log_2 n$\cite{original_paper}[cite: 32]. For example, Batcher explicitly notes that a $1024$-item sorter ($k=10$) contains $55$ levels and $28{,}160$ comparison elements\cite{original_paper}[cite: 32].
 
-\textbf{Assumptions and bounds.} Because the wiring topology is fixed independently of input values, best-case, average-case, and worst-case comparison counts are identical: $\Theta(n \log^2 n)$ sequential work and $\Theta(\log^2 n)$ parallel depth on hardware networks~\cite{batcher1968}[cite: 32]. The auxiliary space complexity of the in-place \texttt{SortBuffer} implementation is $O(1)$ beyond the input array of size $n$ (and $O(\log n)$ call-stack space if implemented recursively).
+\textbf{Assumptions and bounds.} Because the wiring topology is fixed independently of input values, best-case, average-case, and worst-case comparison counts are identical: $\Theta(n \log^2 n)$ sequential work and $\Theta(\log^2 n)$ parallel depth on hardware networks\cite{original_paper}[cite: 32]. The auxiliary space complexity of the in-place \texttt{SortBuffer} implementation is $O(1)$ beyond the input array of size $n$ (and $O(\log n)$ call-stack space if implemented recursively).
 
 \subsection{Practical analysis}
 \phantomsection\label{subsec:practical-analysis}
 \indexsubsection{002}{sec:validation}{Validation and analysis}
                  {002}{subsec:practical-analysis}{Practical analysis}
 
-In a parallel hardware network, all $2^{k-1}$ comparison elements on a single level execute simultaneously with uniform propagation delay~\cite{batcher1968}[cite: 32]. On a sequential CPU executing our C++20 implementation, those theoretical costs are reshaped by implementation-dependent constant factors:
+In a parallel hardware network, all $2^{k-1}$ comparison elements on a single level execute simultaneously with uniform propagation delay\cite{original_paper}[cite: 32]. On a sequential CPU executing our C++20 implementation, those theoretical costs are reshaped by implementation-dependent constant factors:
 \begin{itemize}
     \item \textbf{Branch prediction and swap frequency:} Although the comparator count $C(n)$ is strictly data-oblivious, a conditional swap branch is not. On \texttt{equal} inputs, swaps are always $0$, so the branch is perfectly predictable and costs $1.18~\text{ns/comparison}$ at $n = 2^{22}$. On \texttt{sorted} and \texttt{reversed} inputs, the swap pattern is regular ($\approx 49.8\%$ and $50.2\%$ swaps, respectively) and costs $1.67\text{--}1.72~\text{ns/comparison}$. On \texttt{random} inputs, swaps occur $\approx 50.0\%$ of the time unpredictably, introducing pipeline stalls that raise the cost to $2.67~\text{ns/comparison}$.
     \item \textbf{Memory access and cache locality:} Early bitonic merge stages compare elements at large strides (up to $n/2$), which exceed CPU cache capacity for large $n$ and degrade spatial locality relative to sequential sweeps.
@@ -281,7 +334,7 @@ In a parallel hardware network, all $2^{k-1}$ comparison elements on a single le
 \indexsubsection{002}{sec:validation}{Validation and analysis}
                  {003}{subsec:complexity}{Complexity and performance analysis}
 
-Comparing our measured counts against Batcher's formula confirms exact agreement: across all $76$ benchmark configurations ($n = 2^4$ through $n = 2^{22}$ and all four input distributions), the recorded comparator count matches $C(n) = \frac{n}{4}k(k+1)$ exactly, including $28{,}160$ comparisons at $n = 1024$~\cite{batcher1968}[cite: 32] and $530{,}579{,}456$ comparisons at $n = 4{,}194{,}304$.
+Comparing our measured counts against Batcher's formula confirms exact agreement: across all $76$ benchmark configurations ($n = 2^4$ through $n = 2^{22}$ and all four input distributions), the recorded comparator count matches $C(n) = \frac{n}{4}k(k+1)$ exactly, including $28{,}160$ comparisons at $n = 1024$\cite{original_paper}[cite: 32] and $530{,}579{,}456$ comparisons at $n = 4{,}194{,}304$.
 
 As shown in Table~\ref{tab:bitonic-summary}, on random inputs \texttt{bitonic\_sort} runs $4.58\times$ slower than \texttt{std::sort} at $n = 2^{22}$ ($1.42~\text{s}$ vs.\ $0.31~\text{s}$). On structured inputs the gap widens dramatically—$18.26\times$ on \texttt{sorted}, $27.88\times$ on \texttt{reversed}, and $12.40\times$ on \texttt{equal}—because \texttt{std::sort} adapts to existing order in $O(n \log n)$ or better, whereas bitonic sort executes the full $\Theta(n \log^2 n)$ comparator network unconditionally.
 
@@ -322,7 +375,7 @@ To expose both the data-oblivious comparator count and the data-sensitive microa
 
 
 
-\textbf{Timing methodology.} Measurements used \texttt{std::chrono::steady\_clock} around the sort call only (buffer copies were excluded from timing). For small $n$, runs were batched so at least $2^{16}$ elements were sorted per sample. For each $(n, \text{input})$ pair, we recorded the median of $11$ samples and compiled with \texttt{g++ -std=c++20 -O2 -Wall -Wextra -Werror}. Correctness was verified separately using \texttt{std::ranges::sort} as an oracle, exhaustive $0\text{--}1$ principle checks up to $n=16$, all $8!$ permutations, seeded random sweeps up to $n=4096$, and AddressSanitizer (\texttt{-fsanitize=address}).
+\textbf{Timing methodology:} Measurements used \texttt{std::chrono::steady\_clock} around the sort call only (buffer copies were excluded from timing). For small $n$, runs were batched so at least $2^{16}$ elements were sorted per sample. For each $(n, \text{input})$ pair, we recorded the median of $11$ samples and compiled with \texttt{g++ -std=c++20 -O2 -Wall -Wextra -Werror}. Correctness was verified separately using \texttt{std::ranges::sort} as an oracle, exhaustive $0\text{--}1$ principle checks up to $n=16$, all $8!$ permutations, seeded random sweeps up to $n=4096$, and AddressSanitizer (\texttt{-fsanitize=address}).
 
 
 \begin{table}[htbp]
@@ -330,23 +383,27 @@ To expose both the data-oblivious comparator count and the data-sensitive microa
     \caption{Execution and build environment used for benchmarking.}
     \label{tab:env-specs}
     \begin{tabular}{ll}
-        \toprule
-        Item & Specification \\
-        \midrule
-        Environment & GitHub Codespaces (\texttt{codespaces-9feda3}) \\
+        Environment & GitHub Codespaces \\
         Kernel / OS & Linux \texttt{6.8.0-1073-azure}, Ubuntu 22.04.1 LTS (x86\_64) \\
         CPU & Intel Xeon Platinum 8370C @ 2.80\,GHz (2 vCPUs, NUMA node 0) \\
         Compiler & \texttt{g++} 13.3.0 (Ubuntu 24.04.1) \\
         Flags & \texttt{-std=c++20 -O2 -Wall -Wextra -Werror} \\
-        \bottomrule
     \end{tabular}
 \end{table}
 
 
-
 \section{Reality check, evolution and legacy}
-\phantomsection\label{sec:reality-check}
-\indexsection{003}{sec:reality-check}{Reality check, evolution and legacy}
+On general-purpose sequential CPUs, bitonic sort is rarely used as a standalone sorter. Standard libraries rely on adaptive $O(n \log n)$ algorithms, such as Introsort in C++ \texttt{std::sort} or Timsort in Python and Java, which outperform bitonic sort's $\Theta(n \log^2 n)$ work and exploit the principle of spatial locality and pre-existing order. \newline
+\noindent
+Nonetheless, Batcher’s 1968 design remains relevant in modern applications where data-oblivious operation and a regular, predictable pattern of parallel work are valuable, these include:
+\begin{itemize}
+    \item \textbf{GPUs and compute shaders:} Modern graphics and general-purpose GPU architectures, including CUDA and OpenCL, execute threads in groups that share an instruction stream while operating on separate data. NVIDIA calls these groups warps; AMD calls them wavefronts. When threads in a group take different paths through a conditional branch, execution can become less efficient due to divergence. Bitonic sort’s regular, fixed compare-exchange schedule suits GPU shared memory and SIMD (single instruction, multiple data) execution. It is therefore commonly used to sort particle systems, transparent geometry, and small blocks within hybrid GPU sorting pipelines, including those built with NVIDIA’s Thrust and CUB libraries. \cite{improved-gpu-sorting} \cite{comparison-based-sorting-cuda} \cite{bitonic-sort-in-cuda}
+    \item \textbf{FPGAs and ASICs:} FPGAs (field-programmable gate arrays) and ASICs (application-specific integrated circuits) are used in high-throughput networking, hardware packet switches, and streaming signal-processing tasks such as median filtering. In these applications, bitonic sorting networks can be implemented directly as digital circuits. \cite{najafi-sorting-network-circuits} \cite{amd-vitis-bitonic-sort}
+    \item \textbf{Cryptography and oblivious computing:} In security-critical contexts, including constant-time cryptographic implementations like Oblivious RAM (ORAM), Multi-Party Computation (MPC), and Fully Homomorphic Encryption (FHE), memory access patterns and branch outcomes must not leak secret data. Because bitonic sort's memory accesses are completely independent of input values, it naturally prevents timing and cache side-channel attacks. \cite{flexway-osort} \cite{privacy-preserving-joins} \cite{distributed-oblivious-sorting} \cite{locality-preserving-oram} 
+\end{itemize}
+
+\noindent
+In summary, while bitonic sort was superseded for sequential sorting, its core insight, i.e. trading extra comparisons for a fixed, massively parallel, branch-free topology, became one of the foundational building blocks of modern parallel hardware and privacy-preserving computation.
 
 \section{Bibliographic information}
 \phantomsection\label{sec:bibliographic-info}
