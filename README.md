@@ -5,7 +5,7 @@ Class: Algorithms and Data Structures - Module 1, 2026
 
 ## Reproducibility commands
 
-See `implementation\utility_scripts` and `implementation\tests\run.sh`.  
+See `implementation\utility_scripts`, `implementation\tests\run.sh` and `implementation\benchmarking\run.sh`.
 
 Pietro Marini: the toolchain I've used for this project doesn't seem to contain the -fsanitize=address flag (linker cannot find the AddressSanitizer runtime library `libasan`), so I've also added the Linux script I used to build the project in a Ubuntu instance in WSL.  
 
