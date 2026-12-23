@@ -15,15 +15,16 @@ Michele Riolfi: primarly worked inside of a Ubuntu instance in Github Codespaces
 
 | Task | Responsible | Additional notes | Completion status |
 | ----- | ----------- | --------------- | ----------------- |
-| Historical paper and sources | Pietro Marini | Javidan Tahmazli for checking and revising | Pietro Marini completed |
-| Historical context, notes, and curiosities | Javidan Tahmazli |  | / |
-| Algorithm reconstruction and pseudocode | Javidan Tahmazli and Pietro Marini |  | Pietro Marini completed |
+| Historical paper and sources | Pietro Marini |  | Completed |
+| Historical context, notes, and details | Javidan Tahmazli | Pietro Marini for checking, revising and formatting | Completed |
+| Algorithm reconstruction and pseudocode | Pietro Marini |  | Completed |
 | Implementation | Pietro Marini |  | Completed |
 | Correctness and testing | Michele Riolfi |  | Completed |
 | Complexity and performance analysis | Michele Riolfi |  | Completed |
 | Experimental evaluation | Michele Riolfi |  | Completed |
-| Reality check, evolution, and legacy | Michele Riolfi and Javidan Tahmazli | Michele Riolfi for the research and Javidan Tahmazli for the writing | Michele Riolfi completed |
-| Documentation and reproducibility | Javidan Tahmazli |  | / |
+| Reality check, evolution, and legacy | Everyone | Michele Riolfi for the research,  Javidan Tahmazli for the writing and Pietro Marini for revising and formatting | Michele Riolfi completed |
+| Documentation and reproducibility | Pietro Marini | Test and benchmark scripts done by Michele Riolfi | Completed |
 | Final checks, tidyness and code explanations | Pietro Marini |  | Completed |
 
-Some LaTeX related commits may appear under Pietro Marini, even when someone else did the work. This is because Pietro Marini owns both the repository and the Overleaf project, and commits made through Overleaf’s GitHub integration are attributed to the project owner. See the table above for who did the actual work.
+Some LaTeX related commits may appear under Pietro Marini, even when someone else did the work.  
+This is because Pietro Marini owns both the repository and the Overleaf project, and commits made through Overleaf’s GitHub integration are attributed to the project owner. See the table above for who did the actual work.
