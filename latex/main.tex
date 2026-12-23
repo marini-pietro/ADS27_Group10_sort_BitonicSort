@@ -380,6 +380,7 @@ To measure both the fixed comparator count and the data-dependent CPU effects, w
     \item \textbf{\texttt{equal}:} all elements set to $7$ (arbitrary value).
 \end{itemize}
 
+\noindent
 \textbf{Timing methodology:} We timed only the sort call using \texttt{std::chrono::steady\_clock} (excluding buffer copies). For small $n$, we batched runs so each sample sorted at least $2^{16}$ elements. For every $(n, \text{input})$ combination, we took the median of $11$ samples, compiled with \texttt{g++ -std=c++20 -O2 -Wall -Wextra -Werror}. We checked correctness separately against \texttt{std::ranges::sort}, using exhaustive $0\text{--}1$ principle checks up to $n=16$, all $8!$ permutations, seeded random tests up to $n=4096$, and AddressSanitizer (\texttt{-fsanitize=address}).
 
 \begin{table}[htbp]
