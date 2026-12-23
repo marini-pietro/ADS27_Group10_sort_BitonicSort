@@ -304,39 +304,46 @@ To comply with the project's memory and interface requirements while faithfully 
 \phantomsection\label{subsec:theoretical-analysis}
 \indexsubsection{002}{sec:validation}{Validation and analysis}
                  {001}{subsec:theoretical-analysis}{Theoretical analysis}
+Batcher's bitonic sorting network is built recursively from one basic building block: the comparison-exchange element. It takes two inputs $(A, B)$ and outputs $\min(A, B)$ and $\max(A, B)$ \cite{original_paper}. A bitonic sequence of length $2n$ can be split by $n$ parallel comparators into two smaller bitonic sequences of length $n$, where every value in the first half is less than or equal to every value in the second half \cite{original_paper}. Applying this inductively, a bitonic sorter for $n = 2^k$ elements needs $k$ levels with $n/2 = 2^{k-1}$ comparators per level, giving $k \cdot 2^{k-1}$ comparators in total \cite{original_paper}.
 
-Batcher's bitonic sorting network is constructed recursively from a single primitive: the comparison-exchange element, which receives two inputs $(A, B)$ and outputs $\min(A, B)$ and $\max(A, B)$ \cite{original_paper}[cite: 29]. A bitonic sequence of length $2n$ can be split by $n$ parallel comparison-exchange elements into two bitonic sequences of length $n$ such that every element in the lower half is less than or equal to every element in the upper half \cite{original_paper}[cite: 31]. By induction, a bitonic sorter for $n = 2^k$ elements requires $k$ levels of $n/2 = 2^{k-1}$ comparators each, for a total of $k \cdot 2^{k-1}$ elements \cite{original_paper}[cite: 31].
+To sort any sequence of length $n = 2^k$, we repeatedly merge pairs of sorted lists into larger lists of size $2, 4, \dots, 2^k$ \cite{original_paper}. Adding up the depth and comparator counts across all stages gives:
+\space
 
-To sort an arbitrary sequence of length $n = 2^k$ using the sorting-by-merging scheme, pairs of ordered lists are repeatedly merged into lists of size $2, 4, \dots, 2^k$ \cite{original_paper}[cite: 32]. Summing the depth and comparator counts across all stages yields:
 \begin{align}
     D(n) &= \sum_{j=1}^{k} j = \frac{1}{2}k(k+1) = \Theta(\log^2 n), \\
     C(n) &= D(n) \cdot \frac{n}{2} = \frac{n}{4}k(k+1) = (k^2 + k)2^{k-2} = \Theta(n \log^2 n),
 \end{align}
-where $k = \log_2 n$\cite{original_paper}[cite: 32]. For example, Batcher explicitly notes that a $1024$-item sorter ($k=10$) contains $55$ levels and $28{,}160$ comparison elements\cite{original_paper}[cite: 32].
+where $k = \log_2 n$ \cite{original_paper}. For instance, as Batcher points out, sorting $1024$ elements ($k=10$) takes $55$ levels and $28{,}160$ comparators \cite{original_paper}.
 
-\textbf{Assumptions and bounds.} Because the wiring topology is fixed independently of input values, best-case, average-case, and worst-case comparison counts are identical: $\Theta(n \log^2 n)$ sequential work and $\Theta(\log^2 n)$ parallel depth on hardware networks\cite{original_paper}[cite: 32]. The auxiliary space complexity of the in-place \texttt{SortBuffer} implementation is $O(1)$ beyond the input array of size $n$ (and $O(\log n)$ call-stack space if implemented recursively).
+\textbf{Assumptions and bounds.} Because the network wiring is fixed and does not depend on the actual input values, the best-, average-, and worst-case comparison counts are all the same: $\Theta(n \log^2 n)$ total work on a sequential CPU and $\Theta(\log^2 n)$ depth on parallel hardware \cite{original_paper}. Our in-place \texttt{SortBuffer} implementation uses $O(1)$ extra space (or $O(\log n)$ call-stack space if written recursively).
 
 \subsection{Practical analysis}
 \phantomsection\label{subsec:practical-analysis}
 \indexsubsection{002}{sec:validation}{Validation and analysis}
                  {002}{subsec:practical-analysis}{Practical analysis}
 
-In a parallel hardware network, all $2^{k-1}$ comparison elements on a single level execute simultaneously with uniform propagation delay\cite{original_paper}[cite: 32]. On a sequential CPU executing our C++20 implementation, those theoretical costs are reshaped by implementation-dependent constant factors:
+In a parallel hardware network, all $2^{k-1}$ comparators on a level run at the same time with the same delay \cite{original_paper}. On a normal single-threaded CPU running our C++20 code, however, real-world execution time is affected by a few low-level factors:
 \begin{itemize}
-    \item \textbf{Branch prediction and swap frequency:} Although the comparator count $C(n)$ is strictly data-oblivious, a conditional swap branch is not. On \texttt{equal} inputs, swaps are always $0$, so the branch is perfectly predictable and costs $1.18~\text{ns/comparison}$ at $n = 2^{22}$. On \texttt{sorted} and \texttt{reversed} inputs, the swap pattern is regular ($\approx 49.8\%$ and $50.2\%$ swaps, respectively) and costs $1.67\text{--}1.72~\text{ns/comparison}$. On \texttt{random} inputs, swaps occur $\approx 50.0\%$ of the time unpredictably, introducing pipeline stalls that raise the cost to $2.67~\text{ns/comparison}$.
-    \item \textbf{Memory access and cache locality:} Early bitonic merge stages compare elements at large strides (up to $n/2$), which exceed CPU cache capacity for large $n$ and degrade spatial locality relative to sequential sweeps.
-    \item \textbf{Fixed-overhead amortization:} At small sizes ($n = 16$), function-call and loop overhead inflate the amortized cost to $5.59~\text{ns/comparison}$ on random input; as $n$ grows to $2^{22}$, this overhead amortizes out and the curve flattens toward a constant cost per comparator.
-    \item \textbf{Input constraint:} Our implementation strictly requires $n$ to be a power of two ($2^k$) and rejects non-power-of-two sizes by throwing \texttt{std::invalid\_argument} without modifying the buffer.
+    \item \textbf{Branch prediction and swaps:} Even though the number of comparisons $C(n)$ never changes, the conditional swap inside each comparator depends on the data. On \texttt{equal} inputs, nothing ever swaps, so the branch predictor gets it right every time ($1.18~\text{ns/comparison}$ at $n = 2^{22}$). On \texttt{sorted} and \texttt{reversed} inputs, swaps happen in a regular pattern ($\approx 49.8\%$ and $50.2\%$ of the time), costing $1.67\text{--}1.72~\text{ns/comparison}$. On \texttt{random} inputs, swaps happen $\approx 50.0\%$ of the time unpredictably, which causes pipeline stalls and pushes the cost up to $2.67~\text{ns/comparison}$.
+    \item \textbf{Cache locality:} The early merge steps compare elements that are far apart in memory (up to $n/2$ positions away). For large $n$, these jumps miss the CPU cache and are slower than sequential memory reads.
+    \item \textbf{Small-input overhead:} At small sizes ($n = 16$), loop and function-call overhead make each comparison seem expensive ($5.59~\text{ns/comparison}$ on random input). As $n$ grows to $2^{22}$, that fixed cost spreads out and the time per comparison levels off.
+    \item \textbf{Power-of-two constraint:} Our implementation only accepts sizes of the form $n = 2^k$. Any other size throws \texttt{std::invalid\_argument} without touching the buffer.
 \end{itemize}
+
+\textbf{Hardware and environment differences.} It is also worth noting that raw timings depend heavily on the machine running the benchmark. Different CPUs have different clock speeds, cache sizes, branch predictors, and compiler optimizations—for example, when we ran the same code in different cloud environment instead of locally, the absolute execution times were slightly different. Because of this, the exact millisecond numbers may shift between machines, even though the overall scaling trend and comparison counts stay the same.
+
+\textbf{GPU vs.\ CPU suitability.} it very much worth noting that bitonic sort is a much better fit for a GPU than for a single-threaded CPU because its structure matches SIMD/SIMT hardware. On a CPU, all those fixed comparisons still have to be executed mostly one by one, and the algorithm's unconditional $\Theta(n \log^2 n)$ work plus large-stride memory jumps cannot compete with cache-friendly, adaptive sorts like \texttt{std::sort}. On a GPU, thousands of threads can evaluate an entire level of comparators in parallel, and the lack of data-dependent control flow avoids warp divergence—turning what looks like a slow algorithm on a CPU into a practical building block for parallel sorting.
 
 \subsection{Complexity and performance analysis}
 \phantomsection\label{subsec:complexity}
 \indexsubsection{002}{sec:validation}{Validation and analysis}
                  {003}{subsec:complexity}{Complexity and performance analysis}
 
-Comparing our measured counts against Batcher's formula confirms exact agreement: across all $76$ benchmark configurations ($n = 2^4$ through $n = 2^{22}$ and all four input distributions), the recorded comparator count matches $C(n) = \frac{n}{4}k(k+1)$ exactly, including $28{,}160$ comparisons at $n = 1024$\cite{original_paper}[cite: 32] and $530{,}579{,}456$ comparisons at $n = 4{,}194{,}304$.
+Across all $76$ benchmark configurations ($n = 2^4$ up to $n = 2^{22}$ across all four input types), our measured comparator counts match Batcher's formula $C(n) = \frac{n}{4}k(k+1)$ exactly, including $28{,}160$ comparisons at $n = 1024$ \cite{original_paper} and $530{,}579{,}456$ comparisons at $n = 4{,}194{,}304$.
 
-As shown in Table~\ref{tab:bitonic-summary}, on random inputs \texttt{bitonic\_sort} runs $4.58\times$ slower than \texttt{std::sort} at $n = 2^{22}$ ($1.42~\text{s}$ vs.\ $0.31~\text{s}$). On structured inputs the gap widens dramatically—$18.26\times$ on \texttt{sorted}, $27.88\times$ on \texttt{reversed}, and $12.40\times$ on \texttt{equal}—because \texttt{std::sort} adapts to existing order in $O(n \log n)$ or better, whereas bitonic sort executes the full $\Theta(n \log^2 n)$ comparator network unconditionally.
+As Table~\ref{tab:bitonic-summary} shows, on random inputs \texttt{bitonic\_sort} is $4.58\times$ slower than \texttt{std::sort} at $n = 2^{22}$ ($1.42~\text{s}$ vs.\ $0.31~\text{s}$). On structured inputs the gap gets much larger—$18.26\times$ slower on \texttt{sorted}, $27.88\times$ on \texttt{reversed}, and $12.40\times$ on \texttt{equal}. That happens because \texttt{std::sort} can take advantage of existing order in $O(n \log n)$ time or better, while bitonic sort always runs the full $\Theta(n \log^2 n)$ network.
+
+\textbf{Theoretical vs.\ actual performance.} In theory, once the array is large enough, every comparison should take roughly a constant amount of time, so total runtime should grow like $\Theta(n \log^2 n)$. In practice, our measurements follow this curve very closely: the comparator count matches theory to the exact integer, and the cost per comparison flattens out around $2.65\text{--}2.67~\text{ns}$ on random inputs for large $n$ ($2^{20}$ to $2^{22}$). The main gaps between theory and reality are at the two extremes—overhead makes small inputs slower per comparison than the asymptotic curve predicts, while cache misses and branch mispredictions shift the constant factor for large inputs depending on whether the data is random or structured.
 
 \begin{table}[htbp]
     \centering
@@ -365,18 +372,15 @@ As shown in Table~\ref{tab:bitonic-summary}, on random inputs \texttt{bitonic\_s
                     {003}{subsec:complexity}{Complexity and performance analysis}
                     {001}{subsubsec:experiments}{Chosen experiments and related info}
 
-To expose both the data-oblivious comparator count and the data-sensitive microarchitectural effects, we benchmarked powers of two from $n = 2^4$ ($16$) to $n = 2^{22}$ ($4{,}194{,}304$, corresponding to $16.78~\text{MB}$ of 32-bit integers) across four input distributions generated with a fixed seed (\texttt{std::mt19937(12345)}):
+To measure both the fixed comparator count and the data-dependent CPU effects, we tested powers of two from $n = 2^4$ ($16$) to $n = 2^{22}$ ($4{,}194{,}304$, or about $16.78~\text{MB}$ of 32-bit integers) using four input distributions with a fixed seed (\texttt{std::mt19937(12345)}):
 \begin{itemize}
-    \item \textbf{\texttt{random}:} a fresh uniform permutation generated before each iteration so the CPU branch predictor cannot memorize small inputs.
-    \item \textbf{\texttt{sorted}:} strictly ascending values $0, 1, \dots, n-1$.
-    \item \textbf{\texttt{reversed}:} strictly descending values $n-1, \dots, 0$.
-    \item \textbf{\texttt{equal}:} all elements set to the constant value $7$.
+    \item \textbf{\texttt{random}:} a newly shuffled uniform permutation for each run, so the branch predictor cannot memorize small inputs.
+    \item \textbf{\texttt{sorted}:} strictly increasing values $0, 1, \dots, n-1$.
+    \item \textbf{\texttt{reversed}:} strictly decreasing values $n-1, \dots, 0$.
+    \item \textbf{\texttt{equal}:} all elements set to $7$.
 \end{itemize}
 
-
-
-\textbf{Timing methodology:} Measurements used \texttt{std::chrono::steady\_clock} around the sort call only (buffer copies were excluded from timing). For small $n$, runs were batched so at least $2^{16}$ elements were sorted per sample. For each $(n, \text{input})$ pair, we recorded the median of $11$ samples and compiled with \texttt{g++ -std=c++20 -O2 -Wall -Wextra -Werror}. Correctness was verified separately using \texttt{std::ranges::sort} as an oracle, exhaustive $0\text{--}1$ principle checks up to $n=16$, all $8!$ permutations, seeded random sweeps up to $n=4096$, and AddressSanitizer (\texttt{-fsanitize=address}).
-
+\textbf{Timing methodology:} We timed only the sort call using \texttt{std::chrono::steady\_clock} (excluding buffer copies). For small $n$, we batched runs so each sample sorted at least $2^{16}$ elements. For every $(n, \text{input})$ combination, we took the median of $11$ samples, compiled with \texttt{g++ -std=c++20 -O2 -Wall -Wextra -Werror}. We checked correctness separately against \texttt{std::ranges::sort}, using exhaustive $0\text{--}1$ principle checks up to $n=16$, all $8!$ permutations, seeded random tests up to $n=4096$, and AddressSanitizer (\texttt{-fsanitize=address}).
 
 \begin{table}[htbp]
     \centering
