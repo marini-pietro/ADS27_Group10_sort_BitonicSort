@@ -1,5 +1,5 @@
 #define main demo_main // Redefine this main to demo_main to avoid conflicts with the main function in bitonic_sort.cpp
-#include "bitonic_sort.cpp" // Textually include the implementation of bitonic_sort.cpp to access its functions and classes for benchmarking
+#include "../bitonic_sort.cpp" // Textually include the implementation of bitonic_sort.cpp to access its functions and classes for benchmarking
 #undef main // Undefine the main macro to restore the original main function definition for this file
 // This will result in a translation unit with two main functions 
 // This solution is fragile but works for these simple tests so there is no need to complicate the codebase. Be sure to compile this file separately from bitonic_sort.cpp to avoid multiple definition errors.
