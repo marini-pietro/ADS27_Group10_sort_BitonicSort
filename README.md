@@ -24,7 +24,7 @@ Michele Riolfi: primarly worked inside of a Ubuntu instance in Github Codespaces
 | Experimental evaluation | Michele Riolfi |  | Completed |
 | Reality check, evolution, and legacy | Everyone | Michele Riolfi for the research,  Javidan Tahmazli for the writing and Pietro Marini for revising and formatting | Michele Riolfi completed |
 | Documentation and reproducibility | Pietro Marini | Test and benchmark scripts done by Michele Riolfi | Completed |
-| Final checks, tidyness and code explanations | Pietro Marini |  | Completed |
+| Final checks, tools, tidyness and code explanations | Pietro Marini |  | Completed |
 
 Some LaTeX related commits may appear under Pietro Marini, even when someone else did the work.  
 This is because Pietro Marini owns both the repository and the Overleaf project, and commits made through Overleaf’s GitHub integration are attributed to the project owner. See the table above for who did the actual work.
