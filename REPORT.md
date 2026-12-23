@@ -16,7 +16,7 @@ The resulting program sorts in place in either direction, counts comparisons and
 
 ## Evaluation
 
-The theoretical analysis shows that sorting n = 2^k elements takes (n/4)·k(k+1) comparisons, whatever the data.  
+The theoretical analysis shows that sorting n = 2^k elements takes (n/4)*k(k+1) comparisons, whatever the data.  
 Correctness was tested with exhaustive 0/1 inputs up to n = 16, all permutations of eight keys, random inputs up to 4096 elements and several edge cases.  
 Benchmarks then compared the implementation with std::sort on four input types, from 2^4 to 2^22 elements.  
 The measured comparison counts match the formula, but at the largest size bitonic sort is about 4.6 times slower on random data and 12 to 28 times slower on structured data.  
